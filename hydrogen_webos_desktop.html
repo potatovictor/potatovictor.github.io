@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hydrogen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #030305;
+      --surface: rgba(10, 10, 13, 0.84);
+      --border: rgba(255, 255, 255, 0.06);
+      --border-hover: rgba(255, 255, 255, 0.14);
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --accent: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    .desktop-icon, .dock-item, .window-header {
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Minimal & Cinematic Wallpapers */
+    .wallpaper-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      background-color: #030305;
+      transition: background 0.6s ease;
+    }
+
+    @keyframes auroraFloatOne {
+      0%, 100% { transform: translate(-8%, -6%) scale(1) rotate(0deg); }
+      33% { transform: translate(12%, 6%) scale(1.14) rotate(12deg); }
+      66% { transform: translate(-4%, 14%) scale(0.94) rotate(-8deg); }
+    }
+
+    @keyframes auroraFloatTwo {
+      0%, 100% { transform: translate(8%, 10%) scale(1.05) rotate(0deg); }
+      33% { transform: translate(-12%, -4%) scale(0.92) rotate(-14deg); }
+      66% { transform: translate(6%, -12%) scale(1.16) rotate(10deg); }
+    }
+
+    @keyframes auroraFloatThree {
+      0%, 100% { transform: translate(0%, 0%) scale(1); }
+      50% { transform: translate(-10%, -8%) scale(1.2); }
+    }
+
+    .aurora-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(115px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+      will-change: transform;
+    }
+
+    .wp-aurora .aurora-orb {
+      opacity: 1;
+    }
+
+    .aurora-orb-1 {
+      width: 62vw;
+      height: 62vw;
+      top: -18%;
+      left: -12%;
+      background: radial-gradient(circle, rgba(79, 70, 229, 0.24) 0%, rgba(126, 34, 206, 0.09) 55%, transparent 75%);
+      animation: auroraFloatOne 22s ease-in-out infinite;
+    }
+
+    .aurora-orb-2 {
+      width: 58vw;
+      height: 58vw;
+      bottom: -20%;
+      right: -10%;
+      background: radial-gradient(circle, rgba(8, 145, 178, 0.20) 0%, rgba(29, 78, 216, 0.08) 55%, transparent 75%);
+      animation: auroraFloatTwo 26s ease-in-out infinite;
+    }
+
+    .aurora-orb-3 {
+      width: 48vw;
+      height: 48vw;
+      top: 22%;
+      left: 28%;
+      background: radial-gradient(circle, rgba(190, 24, 93, 0.16) 0%, rgba(159, 18, 57, 0.06) 55%, transparent 75%);
+      animation: auroraFloatThree 19s ease-in-out infinite;
+    }
+
+    .wp-obsidian {
+      background: radial-gradient(circle at 50% 0%, #0b0b0e 0%, #030305 75%);
+    }
+
+    .wp-grid {
+      background-color: #040406;
+      background-image:
+        radial-gradient(circle at 50% 20%, rgba(255, 255, 255, 0.02) 0%, transparent 60%),
+        linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+      background-size: 100% 100%, 44px 44px, 44px 44px;
+    }
+
+    .wp-mist {
+      background:
+        radial-gradient(circle at 20% 20%, rgba(148, 163, 184, 0.04) 0%, transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.02) 0%, transparent 50%),
+        #040406;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Glass Surfaces */
+    .glass-surface {
+      background: var(--surface);
+      backdrop-filter: blur(24px) saturate(120%);
+      -webkit-backdrop-filter: blur(24px) saturate(120%);
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .glass-topbar {
+      background: rgba(5, 5, 7, 0.82);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Desktop Container (Boots Directly) */
+    #desktop-env {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Desktop Shortcut Icons */
+    .desktop-icon {
+      width: 78px;
+      padding: 10px 6px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .desktop-icon:hover {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: var(--border);
+    }
+
+    .desktop-icon:active {
+      transform: scale(0.96);
+    }
+
+    .desktop-icon-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(14, 14, 18, 0.88);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .desktop-icon:hover .desktop-icon-box {
+      border-color: var(--border-hover);
+      background: rgba(22, 22, 28, 0.96);
+    }
+
+    /* OS Windows */
+    .os-window {
+      position: absolute;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 320px;
+      min-height: 240px;
+      transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease;
+    }
+
+    .os-window.focused {
+      border-color: rgba(255, 255, 255, 0.16);
+      box-shadow: 0 32px 84px rgba(0, 0, 0, 0.78);
+    }
+
+    .os-window.minimized {
+      opacity: 0;
+      transform: scale(0.92) translateY(30px);
+      pointer-events: none;
+    }
+
+    .os-window.maximized {
+      top: 0 !important;
+      left: 0 !important;
+      width: 100vw !important;
+      height: calc(100vh - 80px) !important;
+      border-radius: 0 !important;
+      border-top: 0;
+      border-left: 0;
+      border-right: 0;
+    }
+
+    .resize-handle {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 16px;
+      height: 16px;
+      cursor: nwse-resize;
+      z-index: 20;
+    }
+
+    /* Floating Minimal Compact Dock */
+    .dock-container {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 5000;
+      padding: 4px 8px;
+      border-radius: 13px;
+      background: rgba(9, 9, 12, 0.84);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dock-item {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .dock-item:hover {
+      transform: translateY(-3px);
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+    }
+
+    .dock-item.running {
+      color: var(--text-primary);
+    }
+
+    .dock-dot {
+      position: absolute;
+      bottom: -3px;
+      width: 3px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--accent);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .dock-item.running .dock-dot {
+      opacity: 1;
+    }
+
+    .dock-tooltip {
+      position: absolute;
+      top: -32px;
+      background: #141417;
+      color: #fafafa;
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(3px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .dock-item:hover .dock-tooltip {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Wallpaper & Fine Ambient Particles -->
+  <div id="wallpaper" class="wallpaper-layer wp-aurora">
+    <div class="aurora-orb aurora-orb-1"></div>
+    <div class="aurora-orb aurora-orb-2"></div>
+    <div class="aurora-orb aurora-orb-3"></div>
+  </div>
+  <canvas id="particle-canvas"></canvas>
+
+  <!-- ========================================================= -->
+  <!-- CLEAN MINIMAL DESKTOP ENVIRONMENT (DIRECT BOOT)           -->
+  <!-- ========================================================= -->
+  <div id="desktop-env">
+    <!-- Compact Top Status Bar -->
+    <header class="glass-topbar h-7 px-3.5 flex items-center justify-between text-[11px] z-40 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <button onclick="openApp('settings')" class="text-white font-light tracking-[0.14em] text-xs hover:opacity-80 transition">
+          Hydrogen
+        </button>
+        <span class="text-white/10">/</span>
+        <span id="topbar-active-app" class="text-zinc-400 font-normal text-[11px]">Desktop</span>
+      </div>
+
+      <div class="flex items-center gap-3 text-zinc-400">
+        <div class="hidden sm:flex items-center gap-2.5">
+          <svg class="w-3 h-3 text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg>
+          <div class="flex items-center gap-1">
+            <svg class="w-3 h-3 text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2"/><line x1="22" x2="22" y1="11" y2="13"/></svg>
+            <span class="text-[10px] text-zinc-400">100%</span>
+          </div>
+        </div>
+
+        <span id="topbar-clock" class="text-zinc-200 font-normal tabular-nums text-[11px]">10:54 AM</span>
+      </div>
+    </header>
+
+    <!-- Desktop Workspace & Monochrome Line Icons -->
+    <main id="desktop-workspace" class="relative flex-1 w-full h-full overflow-hidden p-5">
+      <!-- Centered Desktop Background Title -->
+      <div id="desktop-bg-title" class="pointer-events-none select-none absolute inset-0 flex flex-col items-center justify-center pb-12 z-0 transition-opacity duration-300">
+        <h1 class="text-5xl sm:text-6xl md:text-7xl font-light tracking-[0.22em] text-white">Hydrogen</h1>
+        <div class="w-16 h-[1px] bg-white/15 my-4"></div>
+        <p class="text-[11px] tracking-[0.14em] text-zinc-400/90 font-light">Made by Able and the creators Of Unlist</p>
+      </div>
+
+      <div class="relative z-10 grid grid-flow-col grid-rows-6 gap-2.5 w-fit">
+        <!-- Browser -->
+        <div class="desktop-icon" onclick="openApp('browser')">
+          <div class="desktop-icon-box">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+          </div>
+          <span class="text-[11px] font-normal text-zinc-300">Browser</span>
+        </div>
+
+        <!-- Arcade -->
+        <div class="desktop-icon" onclick="openApp('arcade')">
+          <div class="desktop-icon-box">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></svg>
+          </div>
+          <span class="text-[11px] font-normal text-zinc-300">Arcade</span>
+        </div>
+
+        <!-- Terminal -->
+        <div class="desktop-icon" onclick="openApp('terminal')">
+          <div class="desktop-icon-box">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+          </div>
+          <span class="text-[11px] font-normal text-zinc-300">Terminal</span>
+        </div>
+
+        <!-- Notes -->
+        <div class="desktop-icon" onclick="openApp('notes')">
+          <div class="desktop-icon-box">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+          </div>
+          <span class="text-[11px] font-normal text-zinc-300">Notes</span>
+        </div>
+
+        <!-- Settings -->
+        <div class="desktop-icon" onclick="openApp('settings')">
+          <div class="desktop-icon-box">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <span class="text-[11px] font-normal text-zinc-300">Settings</span>
+        </div>
+
+        <!-- Updates -->
+        <div class="desktop-icon" onclick="openApp('updates')">
+          <div class="desktop-icon-box">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+          </div>
+          <span class="text-[11px] font-normal text-zinc-300">Updates</span>
+        </div>
+      </div>
+
+      <!-- Window Container -->
+      <div id="windows-layer" class="absolute inset-0 pointer-events-none"></div>
+    </main>
+
+    <!-- Floating Minimal Compact Dock -->
+    <nav class="dock-container" aria-label="Application Dock">
+      <div id="dock-browser" class="dock-item" onclick="toggleDockApp('browser')">
+        <span class="dock-tooltip">Browser</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+        <span class="dock-dot"></span>
+      </div>
+
+      <div id="dock-arcade" class="dock-item" onclick="toggleDockApp('arcade')">
+        <span class="dock-tooltip">Arcade</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></svg>
+        <span class="dock-dot"></span>
+      </div>
+
+      <div id="dock-terminal" class="dock-item" onclick="toggleDockApp('terminal')">
+        <span class="dock-tooltip">Terminal</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+        <span class="dock-dot"></span>
+      </div>
+
+      <div id="dock-notes" class="dock-item" onclick="toggleDockApp('notes')">
+        <span class="dock-tooltip">Notes</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+        <span class="dock-dot"></span>
+      </div>
+
+      <div id="dock-updates" class="dock-item" onclick="toggleDockApp('updates')">
+        <span class="dock-tooltip">Updates</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+        <span class="dock-dot"></span>
+      </div>
+
+      <div class="w-[1px] h-4 bg-white/10 mx-0.5"></div>
+
+      <div id="dock-settings" class="dock-item" onclick="toggleDockApp('settings')">
+        <span class="dock-tooltip">Settings</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span class="dock-dot"></span>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Minimal Toast Notification -->
+  <div id="os-toast" class="fixed top-9 right-4 z-[9999] bg-zinc-900/95 border border-white/10 px-3 py-1.5 rounded-xl text-xs text-zinc-200 shadow-2xl opacity-0 translate-y-[-8px] pointer-events-none transition-all duration-200">
+    <span id="os-toast-msg">Notification</span>
+  </div>
+
+  <script>
+    /* =========================================================
+       SYSTEM STATE
+       ========================================================= */
+    const state = {
+      wallpaper: localStorage.getItem('hydrogen_wallpaper') || 'aurora',
+      accent: localStorage.getItem('hydrogen_accent') || '#ffffff',
+      particlesEnabled: localStorage.getItem('hydrogen_particles') !== 'false',
+      showBgTitle: localStorage.getItem('hydrogen_bg_title') !== 'false',
+      zIndexCounter: 100,
+      windows: {},
+      customSites: JSON.parse(localStorage.getItem('hydrogen_custom_sites') || '[]'),
+      notes: localStorage.getItem('hydrogen_notes') || 'Hydrogen Notes\n\n— Minimal scratchpad with local auto-save.\n— Launch Browser from the dock to access embedded web apps.\n— Open Arcade to play refined Snake and 2048.',
+      snakeHigh: parseInt(localStorage.getItem('hydrogen_snake_high') || '0', 10),
+      g2048High: parseInt(localStorage.getItem('hydrogen_2048_high') || '0', 10)
+    };
+
+    const icons = {
+      browser: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>`,
+      arcade: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></svg>`,
+      terminal: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>`,
+      notes: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>`,
+      updates: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>`,
+      settings: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById('os-toast');
+      document.getElementById('os-toast-msg').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-[-8px]');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-[-8px]');
+      }, 2400);
+    }
+
+    /* =========================================================
+       CLOCK & ULTRA-FINE AMBIENT PARTICLES
+       ========================================================= */
+    function updateClocks() {
+      const now = new Date();
+      const time12 = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const topClock = document.getElementById('topbar-clock');
+      if (topClock) topClock.textContent = time12;
+    }
+    setInterval(updateClocks, 1000);
+    updateClocks();
+
+    function initParticles() {
+      const canvas = document.getElementById('particle-canvas');
+      const ctx = canvas.getContext('2d');
+      let dots = [];
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      for (let i = 0; i < 36; i++) {
+        dots.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: Math.random() * 1.2 + 0.4,
+          vx: (Math.random() - 0.5) * 0.16,
+          vy: (Math.random() - 0.5) * 0.16,
+          a: Math.random() * 0.25 + 0.06
+        });
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (state.particlesEnabled) {
+          for (const d of dots) {
+            d.x += d.vx;
+            d.y += d.vy;
+            if (d.x < 0) d.x = canvas.width;
+            if (d.x > canvas.width) d.x = 0;
+            if (d.y < 0) d.y = canvas.height;
+            if (d.y > canvas.height) d.y = 0;
+
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 255, 255, ${d.a})`;
+            ctx.fill();
+          }
+        }
+        requestAnimationFrame(render);
+      }
+      render();
+    }
+
+    /* =========================================================
+       APPEARANCE CONTROLS
+       ========================================================= */
+    function setWallpaper(wp) {
+      state.wallpaper = wp;
+      localStorage.setItem('hydrogen_wallpaper', wp);
+      document.getElementById('wallpaper').className = `wallpaper-layer wp-${wp}`;
+    }
+
+    function setAccent(hex) {
+      state.accent = hex;
+      localStorage.setItem('hydrogen_accent', hex);
+      document.documentElement.style.setProperty('--accent', hex);
+      if (typeof drawSnakeFrame === 'function' && document.getElementById('snake-canvas')) {
+        drawSnakeFrame();
+      }
+    }
+
+    function toggleParticles(enabled) {
+      state.particlesEnabled = enabled;
+      localStorage.setItem('hydrogen_particles', enabled);
+    }
+
+    function toggleBgTitle(enabled) {
+      state.showBgTitle = enabled;
+      localStorage.setItem('hydrogen_bg_title', enabled);
+      const el = document.getElementById('desktop-bg-title');
+      if (el) el.style.opacity = enabled ? '1' : '0';
+    }
+
+    function resetSystemData() {
+      localStorage.removeItem('hydrogen_custom_sites');
+      localStorage.removeItem('hydrogen_notes');
+      localStorage.removeItem('hydrogen_snake_high');
+      localStorage.removeItem('hydrogen_2048_high');
+      state.customSites = [];
+      state.snakeHigh = 0;
+      state.g2048High = 0;
+      renderBrowserGrid();
+      renderArcadeMenu();
+      showToast('Local data reset');
+    }
+
+    /* =========================================================
+       WINDOW MANAGER
+       ========================================================= */
+    const appMeta = {
+      browser: { title: 'Browser', width: 860, height: 540 },
+      arcade: { title: 'Arcade', width: 580, height: 510 },
+      terminal: { title: 'Terminal', width: 600, height: 390 },
+      notes: { title: 'Notes', width: 460, height: 410 },
+      updates: { title: 'Updates', width: 460, height: 480 },
+      settings: { title: 'Settings', width: 480, height: 450 }
+    };
+
+    function openApp(appId) {
+      if (state.windows[appId]) {
+        const winObj = state.windows[appId];
+        winObj.minimized = false;
+        winObj.el.classList.remove('minimized');
+        focusWindow(appId);
+        return;
+      }
+
+      const meta = appMeta[appId];
+      const layer = document.getElementById('windows-layer');
+      const win = document.createElement('div');
+
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const w = Math.min(meta.width, vw - 32);
+      const h = Math.min(meta.height, vh - 125);
+      const offset = Object.keys(state.windows).length * 24;
+      const left = Math.max(16, Math.min((vw - w) / 2 + offset, vw - w - 16));
+      const top = Math.max(14, Math.min((vh - h - 70) / 2 + offset, vh - h - 85));
+
+      win.className = 'os-window glass-surface pointer-events-auto maximized';
+      win.style.width = `${w}px`;
+      win.style.height = `${h}px`;
+      win.style.left = `${left}px`;
+      win.style.top = `${top}px`;
+      win.dataset.appId = appId;
+
+      win.innerHTML = `
+        <div class="window-header h-9 px-3.5 bg-white/[0.02] border-b border-white/[0.07] flex items-center justify-between cursor-grab active:cursor-grabbing shrink-0">
+          <div class="flex items-center gap-2 text-zinc-300 text-xs font-normal pointer-events-none">
+            <span class="text-zinc-400">${icons[appId]}</span>
+            <span>${meta.title}</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="minimizeApp('${appId}')" title="Minimize" class="w-6 h-6 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button onclick="toggleMaximizeApp('${appId}')" title="Restore / Maximize" class="w-6 h-6 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+            </button>
+            <button onclick="closeApp('${appId}')" title="Close" class="w-6 h-6 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="window-body flex-1 overflow-hidden flex flex-col bg-[#060608]/88 relative">
+          ${renderAppContent(appId)}
+        </div>
+        <div class="resize-handle" title="Resize"></div>
+      `;
+
+      layer.appendChild(win);
+      state.windows[appId] = { el: win, minimized: false, maximized: true };
+
+      const dockEl = document.getElementById(`dock-${appId}`);
+      if (dockEl) dockEl.classList.add('running');
+
+      setupWindowInteractions(win, appId);
+      focusWindow(appId);
+      initAppLogic(appId);
+    }
+
+    function focusWindow(appId) {
+      Object.values(state.windows).forEach(obj => obj.el.classList.remove('focused'));
+      const target = state.windows[appId];
+      if (target) {
+        state.zIndexCounter += 1;
+        target.el.style.zIndex = state.zIndexCounter;
+        target.el.classList.add('focused');
+        document.getElementById('topbar-active-app').textContent = appMeta[appId].title;
+      }
+    }
+
+    function closeApp(appId) {
+      const winObj = state.windows[appId];
+      if (!winObj) return;
+      if (appId === 'arcade' && window._snakeInterval) clearInterval(window._snakeInterval);
+      winObj.el.remove();
+      delete state.windows[appId];
+      const dockEl = document.getElementById(`dock-${appId}`);
+      if (dockEl) dockEl.classList.remove('running');
+      document.getElementById('topbar-active-app').textContent = 'Desktop';
+    }
+
+    function minimizeApp(appId) {
+      const winObj = state.windows[appId];
+      if (!winObj) return;
+      winObj.minimized = true;
+      winObj.el.classList.add('minimized');
+      document.getElementById('topbar-active-app').textContent = 'Desktop';
+    }
+
+    function toggleMaximizeApp(appId) {
+      const winObj = state.windows[appId];
+      if (!winObj) return;
+      winObj.maximized = !winObj.maximized;
+      winObj.el.classList.toggle('maximized', winObj.maximized);
+      focusWindow(appId);
+    }
+
+    function toggleDockApp(appId) {
+      const winObj = state.windows[appId];
+      if (!winObj) {
+        openApp(appId);
+      } else if (winObj.minimized) {
+        winObj.minimized = false;
+        winObj.el.classList.remove('minimized');
+        focusWindow(appId);
+      } else if (winObj.el.classList.contains('focused')) {
+        minimizeApp(appId);
+      } else {
+        focusWindow(appId);
+      }
+    }
+
+    function setupWindowInteractions(win, appId) {
+      win.addEventListener('mousedown', () => focusWindow(appId));
+
+      const header = win.querySelector('.window-header');
+      let isDragging = false, startX, startY, origLeft, origTop;
+
+      header.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button') || state.windows[appId]?.maximized) return;
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        origLeft = win.offsetLeft;
+        origTop = win.offsetTop;
+        document.querySelectorAll('iframe').forEach(f => f.style.pointerEvents = 'none');
+      });
+
+      const resizeHandle = win.querySelector('.resize-handle');
+      let isResizing = false, startW, startH;
+
+      resizeHandle.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        if (state.windows[appId]?.maximized) return;
+        isResizing = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startW = win.offsetWidth;
+        startH = win.offsetHeight;
+        document.querySelectorAll('iframe').forEach(f => f.style.pointerEvents = 'none');
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (isDragging) {
+          win.style.left = `${Math.max(0, origLeft + (e.clientX - startX))}px`;
+          win.style.top = `${Math.max(0, origTop + (e.clientY - startY))}px`;
+        } else if (isResizing) {
+          win.style.width = `${Math.max(320, startW + (e.clientX - startX))}px`;
+          win.style.height = `${Math.max(240, startH + (e.clientY - startY))}px`;
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (isDragging || isResizing) {
+          isDragging = false;
+          isResizing = false;
+          document.querySelectorAll('iframe').forEach(f => f.style.pointerEvents = 'auto');
+        }
+      });
+    }
+
+    /* =========================================================
+       APP VIEWS
+       ========================================================= */
+    function renderAppContent(appId) {
+      if (appId === 'browser') {
+        return `
+          <div class="bg-[#0e0e11] border-b border-white/[0.07] p-2.5 flex flex-col gap-2 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <button onclick="browserHome()" title="Start Page" class="p-1.5 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              </button>
+              <button onclick="browserBack()" title="Back" class="p-1.5 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <button onclick="browserForward()" title="Forward" class="p-1.5 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+              <button onclick="browserReload()" title="Reload" class="p-1.5 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              </button>
+
+              <form onsubmit="browserNavigate(event)" class="flex-1 flex items-center bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-1.5 focus-within:border-white/25 transition">
+                <input id="browser-url-input" type="text" placeholder="Search Wikipedia or enter URL..."
+                  class="w-full bg-transparent text-xs text-white placeholder-zinc-500 focus:outline-none" />
+                <button type="button" onclick="browserPasteUrl()" title="Paste URL" class="text-[11px] text-zinc-400 hover:text-white ml-2 transition">Paste</button>
+                <span class="text-white/10 mx-1.5">|</span>
+                <button type="button" onclick="browserCopyUrl()" title="Copy URL" class="text-[11px] text-zinc-400 hover:text-white transition">Copy</button>
+                <button type="submit" class="text-[11px] text-zinc-300 hover:text-white ml-2.5 font-medium transition">Go</button>
+              </form>
+
+              <button onclick="browserOpenExternal()" title="Open Externally" class="p-1.5 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>
+              </button>
+            </div>
+
+            <!-- Minimal Bookmarks -->
+            <div class="flex items-center gap-1.5 overflow-x-auto text-[11px]">
+              <button onclick="loadBrowserUrl('https://en.m.wikipedia.org')" class="px-2.5 py-1 rounded-md bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 whitespace-nowrap transition">Wikipedia</button>
+              <button onclick="loadBrowserUrl('https://www.desmos.com/calculator')" class="px-2.5 py-1 rounded-md bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 whitespace-nowrap transition">Desmos</button>
+              <button onclick="loadBrowserUrl('https://www.photopea.com')" class="px-2.5 py-1 rounded-md bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 whitespace-nowrap transition">Photopea</button>
+              <button onclick="loadBrowserUrl('https://www.w3schools.com/html/tryit.asp?filename=tryhtml_default')" class="px-2.5 py-1 rounded-md bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 whitespace-nowrap transition">W3Schools</button>
+              <button onclick="loadBrowserUrl('https://www.openstreetmap.org/export/embed.html?bbox=-84.55%2C33.64%2C-84.28%2C33.88&layer=mapnik')" class="px-2.5 py-1 rounded-md bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 whitespace-nowrap transition">OpenStreetMap</button>
+              <button onclick="loadBrowserUrl('https://archive.org')" class="px-2.5 py-1 rounded-md bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 whitespace-nowrap transition">Archive</button>
+            </div>
+          </div>
+
+          <div class="relative flex-1 w-full h-full overflow-hidden">
+            <!-- Start Page -->
+            <div id="browser-start-page" class="absolute inset-0 overflow-y-auto p-6 flex flex-col items-center">
+              <div class="max-w-xl w-full">
+                <div class="mb-6">
+                  <h2 class="text-base font-light tracking-wide text-white">Start Page</h2>
+                  <p class="text-xs text-zinc-500 mt-0.5">Select an embedded web application or add a custom shortcut.</p>
+                </div>
+
+                <div id="browser-apps-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6"></div>
+
+                <!-- Add Custom Site -->
+                <div class="border border-white/[0.07] bg-white/[0.02] rounded-xl p-4">
+                  <div class="text-xs font-medium text-zinc-300 mb-2.5">+ Add Custom Site</div>
+                  <form onsubmit="addCustomSite(event)" class="flex flex-col sm:flex-row gap-2">
+                    <input id="custom-site-name" type="text" placeholder="Title" required
+                      class="bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/25 sm:w-1/3" />
+                    <input id="custom-site-url" type="text" placeholder="https://example.com" required
+                      class="bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/25 flex-1" />
+                    <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-medium transition">
+                      Add
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <!-- Iframe View -->
+            <div id="browser-iframe-wrap" class="hidden absolute inset-0 flex flex-col">
+              <div class="bg-zinc-900 border-b border-white/[0.07] px-3 py-1.5 flex items-center justify-between text-[11px] text-zinc-400 shrink-0">
+                <span>If a site blocks embedded frames, launch it in a new browser tab.</span>
+                <button onclick="browserOpenExternal()" class="text-white hover:underline ml-2 shrink-0">Open External ↗</button>
+              </div>
+              <iframe id="browser-iframe" class="w-full flex-1 bg-white border-0" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+            </div>
+          </div>
+        `;
+      }
+
+      if (appId === 'arcade') {
+        return `
+          <div class="flex flex-col h-full">
+            <!-- Arcade Library Menu (Default View) -->
+            <div id="arcade-menu-view" class="flex-1 overflow-y-auto p-6 flex flex-col items-center">
+              <div class="max-w-3xl w-full">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                  <div>
+                    <h2 class="text-base font-light tracking-wide text-white">Arcade Library</h2>
+                    <p class="text-xs text-zinc-500 mt-0.5">Select a title to launch fullscreen.</p>
+                  </div>
+                  <div class="relative w-full sm:w-56">
+                    <svg class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input id="arcade-search-input" type="text" oninput="filterArcadeGames(this.value)" placeholder="Search games..."
+                      class="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/25 transition" />
+                  </div>
+                </div>
+
+                <div id="arcade-games-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+                <div id="arcade-empty-search" class="hidden text-center py-12 text-xs text-zinc-500">
+                  No games match your search.
+                </div>
+              </div>
+            </div>
+
+            <!-- True Fullscreen Game Stage (Covers entire viewport with only an X button to exit) -->
+            <div id="arcade-fullscreen-stage" class="hidden fixed inset-0 z-[7000] bg-[#060608] flex flex-col">
+              <!-- Floating Minimal Controls (Full Screen + X Exit) -->
+              <div class="fixed top-4 right-4 z-[7010] flex items-center gap-2">
+                <button onclick="toggleArcadeNativeFullscreen()" id="arcade-fs-btn" title="Full Screen"
+                  class="h-9 px-3.5 rounded-full bg-zinc-900/85 hover:bg-white text-zinc-300 hover:text-zinc-950 border border-white/15 backdrop-blur-md flex items-center gap-1.5 text-xs font-medium shadow-2xl transition-all duration-150">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+                  <span id="arcade-fs-label">Full Screen</span>
+                </button>
+                <button onclick="showArcadeMenu()" title="Exit to Arcade Menu (Esc)"
+                  class="w-9 h-9 rounded-full bg-zinc-900/85 hover:bg-white text-zinc-300 hover:text-zinc-950 border border-white/15 backdrop-blur-md flex items-center justify-center shadow-2xl transition-all duration-150">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+
+              <!-- Refined Snake -->
+              <div id="arcade-snake-view" class="hidden flex-1 flex flex-col items-center justify-center p-4">
+                <div class="flex items-center justify-between w-full max-w-[360px] mb-3 text-xs">
+                  <div class="flex items-center gap-3">
+                    <span class="text-zinc-400">Score: <strong id="snake-score" class="text-white font-medium tabular-nums">0</strong></span>
+                    <span class="text-zinc-500">Best: <strong id="snake-best-score" class="text-zinc-300 font-medium tabular-nums">${state.snakeHigh}</strong></span>
+                  </div>
+                  <button onclick="resetSnakeGame()" class="px-2.5 py-1 rounded-md border border-white/10 hover:bg-white/5 text-zinc-300 transition">Restart (R)</button>
+                </div>
+                <div class="relative rounded-xl border border-white/[0.09] bg-[#09090b] overflow-hidden shadow-2xl">
+                  <canvas id="snake-canvas" width="360" height="360" class="block w-[360px] h-[360px]"></canvas>
+                  <div id="snake-start-overlay" class="absolute inset-0 bg-[#09090b]/60 backdrop-blur-[2px] flex flex-col items-center justify-center text-center p-4 transition-opacity duration-200">
+                    <div class="text-xs font-medium text-white tracking-wide">Ready</div>
+                    <div class="text-[11px] text-zinc-400 mt-1">Press Arrow Keys or WASD to start</div>
+                  </div>
+                  <div id="snake-gameover-overlay" class="hidden absolute inset-0 bg-[#09090b]/80 backdrop-blur-[3px] flex flex-col items-center justify-center text-center p-4">
+                    <div class="text-sm font-light tracking-wider text-white">Game Over</div>
+                    <div id="snake-final-score" class="text-xs text-zinc-400 mt-1 mb-3">Score: 0</div>
+                    <button onclick="resetSnakeGame()" class="px-3.5 py-1.5 rounded-lg bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-medium transition">Play Again</button>
+                  </div>
+                </div>
+                <p class="text-[11px] text-zinc-500 mt-3">Arrow Keys or WASD to steer &bull; R to reset</p>
+              </div>
+
+              <!-- Refined 2048 -->
+              <div id="arcade-2048-view" class="hidden flex-1 flex flex-col items-center justify-center p-4">
+                <div class="flex items-center justify-between w-full max-w-[340px] mb-3 text-xs">
+                  <div class="flex items-center gap-3">
+                    <span class="text-zinc-400">Score: <strong id="g2048-score" class="text-white font-medium tabular-nums">0</strong></span>
+                    <span class="text-zinc-500">Best: <strong id="g2048-best-score" class="text-zinc-300 font-medium tabular-nums">${state.g2048High}</strong></span>
+                  </div>
+                  <button onclick="init2048()" class="px-2.5 py-1 rounded-md border border-white/10 hover:bg-white/5 text-zinc-300 transition">New Game</button>
+                </div>
+                <div class="relative rounded-xl bg-[#09090b] border border-white/[0.09] p-3 shadow-2xl">
+                  <div id="g2048-grid" class="grid grid-cols-4 gap-2.5 w-[316px] h-[316px]"></div>
+                  <div id="g2048-gameover-overlay" class="hidden absolute inset-0 rounded-xl bg-[#09090b]/85 backdrop-blur-[3px] flex flex-col items-center justify-center text-center p-4">
+                    <div id="g2048-end-title" class="text-sm font-light tracking-wider text-white">No Moves Left</div>
+                    <div id="g2048-final-score" class="text-xs text-zinc-400 mt-1 mb-3">Score: 0</div>
+                    <button onclick="init2048()" class="px-3.5 py-1.5 rounded-lg bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-medium transition">Try Again</button>
+                  </div>
+                </div>
+                <p class="text-[11px] text-zinc-500 mt-3">Arrow Keys or WASD to slide tiles</p>
+              </div>
+
+              <!-- Escape Road (100% Fullscreen Canvas) -->
+              <div id="arcade-escaperoad-view" class="hidden w-full h-full bg-black">
+                <iframe id="escaperoad-iframe" class="w-full h-full border-0 bg-black" allowfullscreen></iframe>
+              </div>
+
+              <!-- Dynamic Shared Iframe Player (loads any catalog game URL) -->
+              <div id="arcade-iframe-view" class="hidden w-full h-full bg-black">
+                <iframe id="arcade-dynamic-iframe" class="w-full h-full border-0 bg-black" allowfullscreen allow="autoplay; fullscreen; gamepad"></iframe>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (appId === 'terminal') {
+        return `
+          <div class="flex-1 bg-[#09090b] p-4 font-mono-code text-xs text-zinc-300 flex flex-col overflow-hidden" onclick="document.getElementById('term-input').focus()">
+            <div id="term-output" class="flex-1 overflow-y-auto space-y-1.5 pb-2 selectable">
+              <div class="text-white">Hydrogen Shell [v1.1]</div>
+              <div class="text-zinc-500">Type 'help' for available commands.</div>
+            </div>
+            <form onsubmit="handleTerminalCommand(event)" class="flex items-center gap-2 pt-2 border-t border-white/[0.07] shrink-0">
+              <span class="text-zinc-500">hydrogen:~$</span>
+              <input id="term-input" type="text" autocomplete="off" spellcheck="false"
+                class="flex-1 bg-transparent text-white focus:outline-none" />
+            </form>
+          </div>
+        `;
+      }
+
+      if (appId === 'notes') {
+        const words = state.notes.trim() ? state.notes.trim().split(/\s+/).length : 0;
+        return `
+          <div class="flex flex-col h-full">
+            <div class="px-4 py-2 border-b border-white/[0.07] flex items-center justify-between text-[11px] text-zinc-500 shrink-0">
+              <div class="flex items-center gap-2">
+                <span>Auto-saved locally</span>
+                <span class="text-white/10">&bull;</span>
+                <span id="notes-char-count">${words} words &bull; ${state.notes.length} chars</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="copyNotesText()" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/10 text-zinc-300 hover:text-white transition">Copy All</button>
+                <button onclick="pasteNotesText()" class="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/10 text-zinc-300 hover:text-white transition">Paste</button>
+              </div>
+            </div>
+            <textarea id="notes-textarea" oninput="saveNotes(this.value)"
+              class="flex-1 w-full bg-transparent p-4 text-xs text-zinc-200 leading-relaxed focus:outline-none resize-none selectable"
+              placeholder="Write something...">${state.notes}</textarea>
+          </div>
+        `;
+      }
+
+      if (appId === 'updates') {
+        const changelog = [
+          { version: 'v1.6', date: 'Earlier', notes: 'Added Run 3 to the Arcade Library.' },
+          { version: 'v1.5', date: 'Earlier', notes: 'Improved Arcade fullscreen stage and Escape Road integration.' },
+          { version: 'v1.1', date: 'Earlier', notes: 'Added Terminal, Notes auto-save, and custom Browser shortcuts.' }
+        ];
+        return `
+          <div class="flex-1 overflow-y-auto p-5 space-y-3">
+            <h2 class="text-sm font-light tracking-wide text-white mb-2">System Updates</h2>
+            ${changelog.map(item => `
+              <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="text-white font-medium">${item.version}</span>
+                  <span class="text-zinc-500 text-[10px]">${item.date}</span>
+                </div>
+                <p class="text-[11px] text-zinc-400 leading-relaxed">${item.notes}</p>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      if (appId === 'settings') {
+        return `
+          <div class="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+            <div>
+              <h3 class="text-zinc-400 uppercase tracking-wider text-[10px] mb-2">Wallpaper</h3>
+              <div class="grid grid-cols-2 gap-2">
+                ${['aurora', 'obsidian', 'grid', 'mist'].map(wp => `
+                  <button onclick="setWallpaper('${wp}')" class="px-3 py-2 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 capitalize transition">${wp}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div>
+              <h3 class="text-zinc-400 uppercase tracking-wider text-[10px] mb-2">Desktop</h3>
+              <div class="space-y-2">
+                <label class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.03] border border-white/[0.07] cursor-pointer">
+                  <span class="text-zinc-300">Ambient Particles</span>
+                  <input type="checkbox" ${state.particlesEnabled ? 'checked' : ''} onchange="toggleParticles(this.checked)" class="accent-white" />
+                </label>
+                <label class="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.03] border border-white/[0.07] cursor-pointer">
+                  <span class="text-zinc-300">Show Desktop Title</span>
+                  <input type="checkbox" ${state.showBgTitle ? 'checked' : ''} onchange="toggleBgTitle(this.checked)" class="accent-white" />
+                </label>
+              </div>
+            </div>
+            <div>
+              <button onclick="resetSystemData()" class="w-full py-2 rounded-lg border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 transition">Reset Local Data</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    function initAppLogic(appId) {
+      if (appId === 'browser') renderBrowserGrid();
+      if (appId === 'arcade') renderArcadeMenu();
+    }
+
+    function copyToClipboardFallback(text, successMsg = 'Copied') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (_) {}
+      ta.remove();
+    }
+
+    /* =========================================================
+       BROWSER LOGIC
+       ========================================================= */
+    const defaultBrowserApps = [
+      { name: 'Wikipedia', url: 'https://en.m.wikipedia.org' },
+      { name: 'Desmos', url: 'https://www.desmos.com/calculator' },
+      { name: 'Photopea', url: 'https://www.photopea.com' },
+      { name: 'W3Schools', url: 'https://www.w3schools.com/html/tryit.asp?filename=tryhtml_default' },
+      { name: 'OpenStreetMap', url: 'https://www.openstreetmap.org/export/embed.html?bbox=-84.55%2C33.64%2C-84.28%2C33.88&layer=mapnik' },
+      { name: 'Archive', url: 'https://archive.org' }
+    ];
+
+    function renderBrowserGrid() {
+      const grid = document.getElementById('browser-apps-grid');
+      if (!grid) return;
+      const sites = [...defaultBrowserApps, ...state.customSites];
+      grid.innerHTML = sites.map(s => `
+        <button onclick="loadBrowserUrl('${s.url}')" class="p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.07] text-left transition">
+          <div class="text-xs font-medium text-white truncate">${s.name}</div>
+          <div class="text-[10px] text-zinc-500 truncate mt-0.5">${s.url.replace(/^https?:\/\//, '')}</div>
+        </button>
+      `).join('');
+    }
+
+    function loadBrowserUrl(url) {
+      const start = document.getElementById('browser-start-page');
+      const wrap = document.getElementById('browser-iframe-wrap');
+      const ifr = document.getElementById('browser-iframe');
+      const input = document.getElementById('browser-url-input');
+      if (!ifr) return;
+      if (input) input.value = url;
+      start?.classList.add('hidden');
+      wrap?.classList.remove('hidden');
+      ifr.src = url;
+    }
+
+    function browserHome() {
+      document.getElementById('browser-start-page')?.classList.remove('hidden');
+      document.getElementById('browser-iframe-wrap')?.classList.add('hidden');
+      const ifr = document.getElementById('browser-iframe');
+      if (ifr) ifr.src = '';
+    }
+
+    function browserNavigate(e) {
+      e.preventDefault();
+      let val = document.getElementById('browser-url-input')?.value.trim();
+      if (!val) return;
+      if (!/^https?:\/\//i.test(val)) {
+        val = val.includes('.') ? 'https://' + val : `https://en.m.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(val)}`;
+      }
+      loadBrowserUrl(val);
+    }
+
+    function browserBack() { try { document.getElementById('browser-iframe')?.contentWindow.history.back(); } catch (_) {} }
+    function browserForward() { try { document.getElementById('browser-iframe')?.contentWindow.history.forward(); } catch (_) {} }
+    function browserReload() { const ifr = document.getElementById('browser-iframe'); if (ifr && ifr.src) ifr.src = ifr.src; }
+    function browserCopyUrl() { const val = document.getElementById('browser-url-input')?.value || ''; copyToClipboardFallback(val, 'URL copied'); }
+    function browserPasteUrl() { document.getElementById('browser-url-input')?.focus(); }
+    function browserOpenExternal() { const val = document.getElementById('browser-url-input')?.value; if (val) window.open(val, '_blank'); }
+
+    function addCustomSite(e) {
+      e.preventDefault();
+      const name = document.getElementById('custom-site-name').value.trim();
+      let url = document.getElementById('custom-site-url').value.trim();
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      state.customSites.push({ name, url });
+      localStorage.setItem('hydrogen_custom_sites', JSON.stringify(state.customSites));
+      e.target.reset();
+      renderBrowserGrid();
+      showToast(`Added ${name}`);
+    }
+
+    /* =========================================================
+       ARCADE LIBRARY
+       ========================================================= */
+    let activeArcadeGame = 'menu';
+
+    const arcadeCatalog = [
+      {
+        id: 'snake',
+        name: 'Snake',
+        tag: 'Classic Arcade',
+        customSvg: `
+          <svg viewBox="0 0 320 200" class="w-full h-full bg-[#09090b]" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="snakeGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+              </pattern>
+            </defs>
+            <rect width="320" height="200" fill="url(#snakeGrid)" />
+            <rect x="82" y="102" width="16" height="16" rx="4" fill="rgba(255,255,255,0.28)" />
+            <rect x="102" y="102" width="16" height="16" rx="4" fill="rgba(255,255,255,0.45)" />
+            <rect x="122" y="102" width="16" height="16" rx="4" fill="rgba(255,255,255,0.6)" />
+            <rect x="122" y="82" width="16" height="16" rx="4" fill="rgba(255,255,255,0.75)" />
+            <rect x="142" y="82" width="16" height="16" rx="4" fill="rgba(255,255,255,0.88)" />
+            <rect x="162" y="82" width="16" height="16" rx="4" fill="#ffffff" />
+            <circle cx="210" cy="90" r="6" fill="#22c55e" />
+            <circle cx="210" cy="90" r="11" fill="rgba(34,197,94,0.2)" />
+          </svg>
+        `,
+        imageUrl: 'https://placehold.co/640x400/09090b/ffffff?text=Snake',
+        fallbackUrl: 'https://placehold.co/640x400/09090b/ffffff?text=Snake'
+      },
+      {
+        id: '2048',
+        name: '2048',
+        tag: 'Puzzle',
+        customSvg: `
+          <svg viewBox="0 0 320 200" class="w-full h-full bg-[#09090b]" xmlns="http://www.w3.org/2000/svg">
+            <rect x="92" y="32" width="136" height="136" rx="12" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)" />
+            <rect x="102" y="42" width="26" height="26" rx="5" fill="#27272a" />
+            <text x="115" y="60" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#e4e4e7" text-anchor="middle">2</text>
+            <rect x="132" y="42" width="26" height="26" rx="5" fill="#3f3f46" />
+            <text x="145" y="60" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">4</text>
+            <rect x="162" y="42" width="26" height="26" rx="5" fill="#52525b" />
+            <text x="175" y="60" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">8</text>
+            <rect x="192" y="42" width="26" height="26" rx="5" fill="rgba(255,255,255,0.03)" />
+            <rect x="102" y="72" width="26" height="26" rx="5" fill="#71717a" />
+            <text x="115" y="90" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#ffffff" text-anchor="middle">16</text>
+            <rect x="132" y="72" width="26" height="26" rx="5" fill="#a1a1aa" />
+            <text x="145" y="90" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#09090b" text-anchor="middle">64</text>
+            <rect x="162" y="72" width="26" height="26" rx="5" fill="#d4d4d8" />
+            <text x="175" y="90" font-family="Inter, sans-serif" font-size="9" font-weight="700" fill="#09090b" text-anchor="middle">128</text>
+            <rect x="192" y="72" width="26" height="26" rx="5" fill="#27272a" />
+            <text x="205" y="90" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#e4e4e7" text-anchor="middle">2</text>
+            <rect x="102" y="102" width="26" height="26" rx="5" fill="rgba(255,255,255,0.03)" />
+            <rect x="132" y="102" width="26" height="26" rx="5" fill="#e4e4e7" />
+            <text x="145" y="120" font-family="Inter, sans-serif" font-size="9" font-weight="700" fill="#09090b" text-anchor="middle">512</text>
+            <rect x="162" y="102" width="26" height="26" rx="5" fill="#ffffff" />
+            <text x="175" y="119" font-family="Inter, sans-serif" font-size="8" font-weight="800" fill="#09090b" text-anchor="middle">2048</text>
+            <rect x="192" y="102" width="26" height="26" rx="5" fill="#3f3f46" />
+            <text x="205" y="120" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">4</text>
+            <rect x="102" y="132" width="26" height="26" rx="5" fill="#52525b" />
+            <text x="115" y="150" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">8</text>
+            <rect x="132" y="132" width="26" height="26" rx="5" fill="#27272a" />
+            <text x="145" y="150" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#e4e4e7" text-anchor="middle">2</text>
+            <rect x="162" y="132" width="26" height="26" rx="5" fill="#71717a" />
+            <text x="175" y="150" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#ffffff" text-anchor="middle">32</text>
+            <rect x="192" y="132" width="26" height="26" rx="5" fill="rgba(255,255,255,0.03)" />
+          </svg>
+        `,
+        imageUrl: 'https://placehold.co/640x400/09090b/ffffff?text=2048',
+        fallbackUrl: 'https://placehold.co/640x400/09090b/ffffff?text=2048'
+      },
+      {
+        id: 'escaperoad',
+        name: 'Escape Road',
+        tag: 'Car Chase Arcade',
+        url: 'https://aymaan2peak.github.io/escape-road-game/',
+        imageUrl: 'https://raw.githubusercontent.com/aymaan2peak/escape-road-game/main/loading.png',
+        fallbackUrl: 'https://placehold.co/640x400/09090b/ffffff?text=Escape+Road'
+      },
+      {
+        id: 'run3',
+        name: 'Run 3',
+        tag: 'Space Endless Runner',
+        url: 'https://bigjackson.github.io/Run3Source/',
+        imageUrl: 'https://user77696.na.imgto.link/public/20261217/a85b1bb0dd8724aec53e4aca-run-3.avif',
+        fallbackUrl: 'https://placehold.co/640x400/09090b/ffffff?text=Run+3'
+      }
+    ];
+
+    function renderArcadeMenu(filter = '') {
+      const grid = document.getElementById('arcade-games-grid');
+      const empty = document.getElementById('arcade-empty-search');
+      if (!grid) return;
+
+      const q = filter.trim().toLowerCase();
+      const filtered = arcadeCatalog.filter(g =>
+        g.name.toLowerCase().includes(q) || g.tag.toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty?.classList.remove('hidden');
+        return;
+      }
+      empty?.classList.add('hidden');
+
+      grid.innerHTML = filtered.map(game => `
+        <div onclick="launchArcadeGame('${game.id}')" class="group relative aspect-[16/10] rounded-xl overflow-hidden bg-zinc-950 border border-white/[0.08] hover:border-white/30 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 shadow-lg">
+          ${game.customSvg ? game.customSvg : `
+            <img src="${game.imageUrl}" alt="${game.name}" onerror="this.onerror=null;this.src='${game.fallbackUrl}'"
+              class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+          `}
+          <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent opacity-90 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-3">
+            <div class="text-xs font-medium text-white">${game.name}</div>
+            <div class="text-[10px] text-zinc-400">${game.tag}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function filterArcadeGames(val) {
+      renderArcadeMenu(val);
+    }
+
+    function launchArcadeGame(id) {
+      activeArcadeGame = id;
+      const stage = document.getElementById('arcade-fullscreen-stage');
+      if (!stage) return;
+      stage.classList.remove('hidden');
+
+      ['snake', '2048', 'iframe'].forEach(v => {
+        document.getElementById(`arcade-${v}-view`)?.classList.add('hidden');
+      });
+
+      if (id === 'snake') {
+        document.getElementById('arcade-snake-view')?.classList.remove('hidden');
+        resetSnakeGame();
+      } else if (id === '2048') {
+        document.getElementById('arcade-2048-view')?.classList.remove('hidden');
+        init2048();
+      } else {
+        const game = arcadeCatalog.find(g => g.id === id);
+        if (game && game.url) {
+          document.getElementById('arcade-iframe-view')?.classList.remove('hidden');
+          const ifr = document.getElementById('arcade-dynamic-iframe');
+          if (ifr) ifr.src = game.url;
+        }
+      }
+    }
+
+    function showArcadeMenu() {
+      activeArcadeGame = 'menu';
+      const stage = document.getElementById('arcade-fullscreen-stage');
+      if (stage) stage.classList.add('hidden');
+      const ifr = document.getElementById('arcade-dynamic-iframe');
+      if (ifr) ifr.src = '';
+      if (window._snakeInterval) clearInterval(window._snakeInterval);
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function toggleArcadeNativeFullscreen() {
+      const stage = document.getElementById('arcade-fullscreen-stage');
+      const label = document.getElementById('arcade-fs-label');
+      if (!document.fullscreenElement) {
+        stage?.requestFullscreen?.().then(() => {
+          if (label) label.textContent = 'Exit Full';
+        }).catch(() => {});
+      } else {
+        document.exitFullscreen().then(() => {
+          if (label) label.textContent = 'Full Screen';
+        }).catch(() => {});
+      }
+    }
+
+    /* =========================================================
+       SNAKE GAME
+       ========================================================= */
+    let snake = [];
+    let snakeDir = { x: 1, y: 0 };
+    let snakeNextDir = { x: 1, y: 0 };
+    let snakeFood = { x: 10, y: 10 };
+    let snakeScore = 0;
+    let snakeStarted = false;
+    let snakeGameOver = false;
+
+    function resetSnakeGame() {
+      if (window._snakeInterval) clearInterval(window._snakeInterval);
+      snake = [{ x: 8, y: 9 }, { x: 7, y: 9 }, { x: 6, y: 9 }];
+      snakeDir = { x: 1, y: 0 };
+      snakeNextDir = { x: 1, y: 0 };
+      snakeScore = 0;
+      snakeStarted = false;
+      snakeGameOver = false;
+      placeSnakeFood();
+      const sEl = document.getElementById('snake-score');
+      if (sEl) sEl.textContent = '0';
+      document.getElementById('snake-start-overlay')?.classList.remove('hidden');
+      document.getElementById('snake-gameover-overlay')?.classList.add('hidden');
+      drawSnakeFrame();
+    }
+
+    function placeSnakeFood() {
+      snakeFood = {
+        x: Math.floor(Math.random() * 18),
+        y: Math.floor(Math.random() * 18)
+      };
+      if (snake.some(seg => seg.x === snakeFood.x && seg.y === snakeFood.y)) {
+        placeSnakeFood();
+      }
+    }
+
+    function stepSnake() {
+      if (snakeGameOver) return;
+      snakeDir = snakeNextDir;
+      const head = { x: snake[0].x + snakeDir.x, y: snake[0].y + snakeDir.y };
+
+      if (head.x < 0 || head.x >= 18 || head.y < 0 || head.y >= 18 || snake.some(s => s.x === head.x && s.y === head.y)) {
+        snakeGameOver = true;
+        clearInterval(window._snakeInterval);
+        document.getElementById('snake-gameover-overlay')?.classList.remove('hidden');
+        const fs = document.getElementById('snake-final-score');
+        if (fs) fs.textContent = `Score: ${snakeScore}`;
+        if (snakeScore > state.snakeHigh) {
+          state.snakeHigh = snakeScore;
+          localStorage.setItem('hydrogen_snake_high', state.snakeHigh);
+          const bs = document.getElementById('snake-best-score');
+          if (bs) bs.textContent = state.snakeHigh;
+        }
+        return;
+      }
+
+      snake.unshift(head);
+      if (head.x === snakeFood.x && head.y === snakeFood.y) {
+        snakeScore += 10;
+        const sEl = document.getElementById('snake-score');
+        if (sEl) sEl.textContent = snakeScore;
+        placeSnakeFood();
+      } else {
+        snake.pop();
+      }
+      drawSnakeFrame();
+    }
+
+    function drawSnakeFrame() {
+      const canvas = document.getElementById('snake-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const size = 20;
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, 360, 360);
+
+      // Subtle grid
+      ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+      for (let i = 0; i <= 18; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * size, 0);
+        ctx.lineTo(i * size, 360);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, i * size);
+        ctx.lineTo(360, i * size);
+        ctx.stroke();
+      }
+
+      // Food
+      ctx.fillStyle = state.accent || '#ffffff';
+      ctx.beginPath();
+      ctx.arc(snakeFood.x * size + size / 2, snakeFood.y * size + size / 2, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Snake
+      snake.forEach((seg, idx) => {
+        ctx.fillStyle = idx === 0 ? '#ffffff' : `rgba(255,255,255,${Math.max(0.28, 0.85 - idx * 0.05)})`;
+        ctx.beginPath();
+        ctx.roundRect(seg.x * size + 2, seg.y * size + 2, size - 4, size - 4, 4);
+        ctx.fill();
+      });
+    }
+
+    /* =========================================================
+       2048 GAME
+       ========================================================= */
+    let g2048Board = [];
+    let g2048Score = 0;
+
+    function init2048() {
+      g2048Board = Array.from({ length: 4 }, () => Array(4).fill(0));
+      g2048Score = 0;
+      add2048Tile();
+      add2048Tile();
+      document.getElementById('g2048-gameover-overlay')?.classList.add('hidden');
+      render2048();
+    }
+
+    function add2048Tile() {
+      const empty = [];
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          if (g2048Board[r][c] === 0) empty.push({ r, c });
+        }
+      }
+      if (empty.length === 0) return;
+      const { r, c } = empty[Math.floor(Math.random() * empty.length)];
+      g2048Board[r][c] = Math.random() < 0.9 ? 2 : 4;
+    }
+
+    function render2048() {
+      const grid = document.getElementById('g2048-grid');
+      const sEl = document.getElementById('g2048-score');
+      if (sEl) sEl.textContent = g2048Score;
+      if (g2048Score > state.g2048High) {
+        state.g2048High = g2048Score;
+        localStorage.setItem('hydrogen_2048_high', state.g2048High);
+        const bs = document.getElementById('g2048-best-score');
+        if (bs) bs.textContent = state.g2048High;
+      }
+      if (!grid) return;
+      const colors = {
+        0: 'bg-white/[0.03] text-transparent',
+        2: 'bg-zinc-900 text-zinc-200 border border-white/10',
+        4: 'bg-zinc-800 text-white border border-white/10',
+        8: 'bg-zinc-700 text-white',
+        16: 'bg-zinc-600 text-white',
+        32: 'bg-zinc-500 text-white',
+        64: 'bg-zinc-400 text-zinc-950 font-semibold',
+        128: 'bg-zinc-300 text-zinc-950 font-semibold',
+        256: 'bg-zinc-200 text-zinc-950 font-semibold',
+        512: 'bg-zinc-100 text-zinc-950 font-bold',
+        1024: 'bg-white text-zinc-950 font-bold',
+        2048: 'bg-white text-zinc-950 font-bold shadow-lg shadow-white/20'
+      };
+      grid.innerHTML = g2048Board.flat().map(val => `
+        <div class="rounded-lg flex items-center justify-center text-lg font-medium transition-all duration-100 ${colors[val] || 'bg-white text-zinc-950 font-bold'}">
+          ${val || ''}
+        </div>
+      `).join('');
+    }
+
+    function slideRow(row) {
+      let arr = row.filter(v => v !== 0);
+      for (let i = 0; i < arr.length - 1; i++) {
+        if (arr[i] === arr[i + 1]) {
+          arr[i] *= 2;
+          g2048Score += arr[i];
+          arr[i + 1] = 0;
+        }
+      }
+      arr = arr.filter(v => v !== 0);
+      while (arr.length < 4) arr.push(0);
+      return arr;
+    }
+
+    function move2048(dir) {
+      const prev = JSON.stringify(g2048Board);
+      if (dir === 'left') {
+        g2048Board = g2048Board.map(r => slideRow(r));
+      } else if (dir === 'right') {
+        g2048Board = g2048Board.map(r => slideRow([...r].reverse()).reverse());
+      } else if (dir === 'up') {
+        for (let c = 0; c < 4; c++) {
+          const col = [g2048Board[0][c], g2048Board[1][c], g2048Board[2][c], g2048Board[3][c]];
+          const next = slideRow(col);
+          for (let r = 0; r < 4; r++) g2048Board[r][c] = next[r];
+        }
+      } else if (dir === 'down') {
+        for (let c = 0; c < 4; c++) {
+          const col = [g2048Board[3][c], g2048Board[2][c], g2048Board[1][c], g2048Board[0][c]];
+          const next = slideRow(col).reverse();
+          for (let r = 0; r < 4; r++) g2048Board[r][c] = next[r];
+        }
+      }
+      if (JSON.stringify(g2048Board) !== prev) {
+        add2048Tile();
+        render2048();
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (activeArcadeGame === 'menu') return;
+      if (e.key === 'Escape') {
+        showArcadeMenu();
+        return;
+      }
+      if (activeArcadeGame === 'snake') {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(e.key)) {
+          e.preventDefault();
+          if (!snakeStarted && !snakeGameOver) {
+            snakeStarted = true;
+            document.getElementById('snake-start-overlay')?.classList.add('hidden');
+            window._snakeInterval = setInterval(stepSnake, 110);
+          }
+          if ((e.key === 'ArrowUp' || e.key === 'w') && snakeDir.y !== 1) snakeNextDir = { x: 0, y: -1 };
+          if ((e.key === 'ArrowDown' || e.key === 's') && snakeDir.y !== -1) snakeNextDir = { x: 0, y: 1 };
+          if ((e.key === 'ArrowLeft' || e.key === 'a') && snakeDir.x !== 1) snakeNextDir = { x: -1, y: 0 };
+          if ((e.key === 'ArrowRight' || e.key === 'd') && snakeDir.x !== -1) snakeNextDir = { x: 1, y: 0 };
+        } else if (e.key.toLowerCase() === 'r') {
+          resetSnakeGame();
+        }
+      } else if (activeArcadeGame === '2048') {
+        if (e.key === 'ArrowLeft' || e.key === 'a') move2048('left');
+        if (e.key === 'ArrowRight' || e.key === 'd') move2048('right');
+        if (e.key === 'ArrowUp' || e.key === 'w') move2048('up');
+        if (e.key === 'ArrowDown' || e.key === 's') move2048('down');
+      }
+    });
+
+    /* =========================================================
+       TERMINAL & NOTES LOGIC
+       ========================================================= */
+    function handleTerminalCommand(e) {
+      e.preventDefault();
+      const input = document.getElementById('term-input');
+      const output = document.getElementById('term-output');
+      const cmd = input.value.trim();
+      if (!cmd) return;
+      input.value = '';
+
+      const line = document.createElement('div');
+      line.innerHTML = `<span class="text-zinc-500">hydrogen:~$</span> <span class="text-white">${cmd}</span>`;
+      output.appendChild(line);
+
+      const parts = cmd.toLowerCase().split(' ');
+      const res = document.createElement('div');
+      res.className = 'text-zinc-400';
+
+      if (parts[0] === 'help') {
+        res.textContent = 'Commands: help, clear, date, open <app>, echo <text>, whoami';
+      } else if (parts[0] === 'clear') {
+        output.innerHTML = '';
+        return;
+      } else if (parts[0] === 'date') {
+        res.textContent = new Date().toString();
+      } else if (parts[0] === 'whoami') {
+        res.textContent = 'guest@hydrogen';
+      } else if (parts[0] === 'echo') {
+        res.textContent = cmd.slice(5);
+      } else if (parts[0] === 'open' && appMeta[parts[1]]) {
+        openApp(parts[1]);
+        res.textContent = `Launching ${parts[1]}...`;
+      } else {
+        res.textContent = `Command not found: ${parts[0]}`;
+      }
+      output.appendChild(res);
+      output.scrollTop = output.scrollHeight;
+    }
+
+    function saveNotes(val) {
+      state.notes = val;
+      localStorage.setItem('hydrogen_notes', val);
+      const countEl = document.getElementById('notes-char-count');
+      if (countEl) {
+        const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+        countEl.textContent = `${words} words • ${val.length} chars`;
+      }
+    }
+
+    function copyNotesText() {
+      copyToClipboardFallback(state.notes, 'Notes copied');
+    }
+
+    async function pasteNotesText() {
+      const ta = document.getElementById('notes-textarea');
+      if (!ta) return;
+      ta.focus();
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          if (text) {
+            ta.value += text;
+            saveNotes(ta.value);
+            showToast('Pasted into notes');
+            return;
+          }
+        }
+      } catch (_) {}
+      document.execCommand('paste');
+    }
+
+    /* =========================================================
+       BOOT INITIALIZATION
+       ========================================================= */
+    setWallpaper(state.wallpaper);
+    setAccent(state.accent);
+    toggleBgTitle(state.showBgTitle);
+    initParticles();
+  </script>
+</body>
+</html>
